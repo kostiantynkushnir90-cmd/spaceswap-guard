@@ -57,8 +57,9 @@ without asking us for anything.
 
 Both sides run the same public computation and compare:
 
-1. For each supported mint, derive the associated token account of your Jupiter referral PDA
-   (seeds `referralPDA, tokenProgram, mint`) — that account is where your share of the fee lands.
+1. Ask the chain which token accounts your Jupiter referral PDA owns — `getTokenAccountsByOwner` for
+   SPL Token and for Token-2022 — instead of enumerating a token list. A fee mint you have never heard
+   of still has an account owned by the PDA, and its decimals come from that account, not a table.
 2. Walk its transactions with a per-account cursor, newest signature first.
 3. For each successful transaction, take the net balance change of accounts owned by the PDA.
 4. Sum per mint, apply the formula above.
@@ -68,7 +69,8 @@ data. A disagreement is a diff between two signature lists, which is an hour of 
 
 ## Settlement
 
-- Monthly, in arrears, per mint, in the token the fee was received in (SOL, USDC, JUP today).
+- Monthly, in arrears, per mint, in the token the fee was actually received in — whatever mint that
+  turns out to be, not a fixed list.
 - Paid on-chain to the licensor wallet named in the agreement.
 - A period with `received = 0` produces no invoice and no obligation.
 
@@ -85,10 +87,12 @@ data. A disagreement is a diff between two signature lists, which is an hour of 
   is high. If you need a technical gate, ask — that is a different product, not this one.
 - **The rate is one constant today.** `ROYALTY_BPS = 1_000` applies uniformly; per-partner rates
   exist only in a signed agreement, not in configuration.
-- **The reference indexer walks three mints.** It derives the referral token accounts for SOL,
-  USDC and JUP. If your product charges in another mint, the arithmetic above still applies but the
-  current implementation will not see it until that mint is added — say so in the agreement rather
-  than discovering it at settlement.
+- **The reference indexer counts every mint the PDA holds an account for.** Since 2026-11-29 the
+  deployed indexer discovers those accounts on chain instead of walking a list of three curated mints,
+  so a fee paid in a fourth mint is included with the decimals the chain reports for it. What the
+  document still cannot promise is freshness: the figures are only as current as the last signed scan
+  of the fee accounts, and a mint whose account the node fails to list keeps its previous cursor
+  rather than being rescanned into a double count.
 - **Using the guard does not give you our fee.** Jupiter accepts a single `referralAccount` per
   swap. A partner either points that field at its own PDA and settles the 10% monthly, or points it
   at ours and collects nothing. This agreement is the first option.
